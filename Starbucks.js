@@ -4,70 +4,6 @@
   const AES_KEY_STR = "53a8ac0c7764b962103226addd259e87";
   const AES_IV_STR = "0123456789abcdef";
 
-  const DEFAULT_OPTS = {
-    removeSplash: true,
-    removePopup: true,
-    removeHomeMiddle: true,
-    removeHomeRights: true,
-    removeHomePresent: true,
-    removeHomeSpace: true,
-    removeHomeNews: true,
-    removeMeBenefits: true,
-    removeMeBanner: true,
-  };
-
-  function toBool(val, fallback) {
-    if (typeof val === "boolean") return val;
-    if (typeof val === "number") return val !== 0;
-    if (typeof val === "string") {
-      const s = val.trim().toLowerCase();
-      if (s === "false" || s === "0" || s === "no" || s === "off") return false;
-      if (s === "true" || s === "1" || s === "yes" || s === "on") return true;
-    }
-    return fallback;
-  }
-
-  function parseOptions() {
-    const opts = Object.assign({}, DEFAULT_OPTS);
-    if (typeof $argument === "undefined" || $argument === null) return opts;
-
-    if (typeof $argument === "object") {
-      for (const k in DEFAULT_OPTS) {
-        if (Object.prototype.hasOwnProperty.call($argument, k)) {
-          opts[k] = toBool($argument[k], DEFAULT_OPTS[k]);
-        }
-      }
-      return opts;
-    }
-
-    if (typeof $argument === "string") {
-      const trimmed = $argument.trim();
-      if (!trimmed) return opts;
-      if (trimmed.startsWith("{")) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          for (const k in DEFAULT_OPTS) {
-            if (Object.prototype.hasOwnProperty.call(parsed, k)) {
-              opts[k] = toBool(parsed[k], DEFAULT_OPTS[k]);
-            }
-          }
-          return opts;
-        } catch (e) {}
-      }
-      const pairs = trimmed.split("&");
-      for (let i = 0; i < pairs.length; i++) {
-        const idx = pairs[i].indexOf("=");
-        if (idx <= 0) continue;
-        const k = pairs[i].slice(0, idx).trim();
-        const v = pairs[i].slice(idx + 1).trim();
-        if (Object.prototype.hasOwnProperty.call(DEFAULT_OPTS, k)) {
-          opts[k] = toBool(v, DEFAULT_OPTS[k]);
-        }
-      }
-    }
-    return opts;
-  }
-
   function utf8ToBytes(str) {
     const out = [];
     for (let i = 0; i < str.length; i++) {
@@ -260,10 +196,10 @@
   }
 
   function expandKey256(keyBytes) {
-    const rk = new Uint8Array(240); // (14 + 1) * 16
+    const rk = new Uint8Array(240);
     rk.set(keyBytes);
     const temp = new Uint8Array(4);
-    let i = 8; // word index (Nk = 8)
+    let i = 8;
     while (i < 60) {
       const prev = (i - 1) * 4;
       temp[0] = rk[prev];
@@ -297,20 +233,16 @@
   const IV_BYTES = utf8ToBytes(AES_IV_STR);
 
   function encryptBlock(s) {
-    // Round 0 AddRoundKey
     for (let i = 0; i < 16; i++) s[i] ^= ROUND_KEYS[i];
 
     for (let r = 1; r <= 14; r++) {
-      // SubBytes
       for (let i = 0; i < 16; i++) s[i] = SBOX[s[i]];
 
-      // ShiftRows
       let t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
       t = s[2]; s[2] = s[10]; s[10] = t;
       t = s[6]; s[6] = s[14]; s[14] = t;
       t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
 
-      // MixColumns (skip on final round)
       if (r < 14) {
         for (let c = 0; c < 16; c += 4) {
           const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
@@ -321,31 +253,25 @@
         }
       }
 
-      // AddRoundKey
       const ro = r * 16;
       for (let i = 0; i < 16; i++) s[i] ^= ROUND_KEYS[ro + i];
     }
   }
 
   function decryptBlock(s) {
-    // Round 14 AddRoundKey
     for (let i = 0; i < 16; i++) s[i] ^= ROUND_KEYS[224 + i];
 
     for (let r = 13; r >= 0; r--) {
-      // InvShiftRows
       let t = s[13]; s[13] = s[9]; s[9] = s[5]; s[5] = s[1]; s[1] = t;
       t = s[2]; s[2] = s[10]; s[10] = t;
       t = s[6]; s[6] = s[14]; s[14] = t;
       t = s[3]; s[3] = s[7]; s[7] = s[11]; s[11] = s[15]; s[15] = t;
 
-      // InvSubBytes
       for (let i = 0; i < 16; i++) s[i] = INV_SBOX[s[i]];
 
-      // AddRoundKey
       const ro = r * 16;
       for (let i = 0; i < 16; i++) s[i] ^= ROUND_KEYS[ro + i];
 
-      // InvMixColumns (skip on round 0)
       if (r > 0) {
         for (let c = 0; c < 16; c += 4) {
           const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
@@ -398,8 +324,8 @@
     return bytesToBase64(out);
   }
 
-  function handleAppConfigFull(obj, opts) {
-    if (!opts.removeSplash || !Array.isArray(obj.data)) return false;
+  function handleAppConfigFull(obj) {
+    if (!Array.isArray(obj.data)) return false;
     let modified = false;
     for (let i = 0; i < obj.data.length; i++) {
       const item = obj.data[i];
@@ -423,7 +349,7 @@
     return modified;
   }
 
-  function handlePromotionDistribution(obj, opts) {
+  function handlePromotionDistribution(obj) {
     if (!obj.data || !Array.isArray(obj.data.contents)) return false;
     const before = obj.data.contents.length;
     if (before === 0) return false;
@@ -433,18 +359,19 @@
       const type = String(item.type || "").toLowerCase();
       const boothId = String(item.boothId || "");
 
-      if (opts.removePopup && (type === "popup" || /popup/i.test(boothId))) {
+      if (type === "popup" || /popup/i.test(boothId)) {
         return false;
       }
       if (
-        opts.removeHomeMiddle &&
-        (boothId === "homeMiddleInline" ||
-          boothId === "homeBottomInline" ||
-          boothId === "homeBottomFloating")
+        boothId === "homeMiddleInline" ||
+        boothId === "homeBottomInline" ||
+        boothId === "homeBottomFloating" ||
+        boothId === "meMidInline" ||
+        boothId === "mopMenuAboveInline" ||
+        boothId === "modMenuAboveInline" ||
+        boothId === "mopMenuTopInline" ||
+        boothId === "modMenuTopInline"
       ) {
-        return false;
-      }
-      if (opts.removeMeBanner && boothId === "meMidInline") {
         return false;
       }
       return true;
@@ -453,54 +380,32 @@
     return obj.data.contents.length !== before;
   }
 
-  function handleHomeV2(obj, opts) {
+  function handleHomeV2(obj) {
     if (!obj.data || typeof obj.data !== "object") return false;
     const d = obj.data;
     let modified = false;
 
-    if (opts.removeHomeMiddle) {
-      if (
-        d.marketAutoComponent &&
-        Array.isArray(d.marketAutoComponent.contents) &&
-        d.marketAutoComponent.contents.length > 0
-      ) {
-        d.marketAutoComponent.contents = [];
-        modified = true;
-      }
-      if (d.newProduct !== undefined) {
-        delete d.newProduct;
-        modified = true;
-      }
-      if (d.miniNewProduct !== undefined) {
-        delete d.miniNewProduct;
-        modified = true;
-      }
-    }
-
-    if (opts.removeHomeRights && d.memberRights !== undefined) {
-      delete d.memberRights;
+    if (
+      d.marketAutoComponent &&
+      Array.isArray(d.marketAutoComponent.contents) &&
+      d.marketAutoComponent.contents.length > 0
+    ) {
+      d.marketAutoComponent.contents = [];
       modified = true;
     }
-
-    if (
-      opts.removeHomePresent &&
-      Array.isArray(d.starPresent) &&
-      d.starPresent.length > 0
-    ) {
-      d.starPresent = [];
+    if (d.newProduct !== undefined) {
+      delete d.newProduct;
       modified = true;
     }
-
-    if (
-      opts.removeHomeSpace &&
-      Array.isArray(d.interestSpace) &&
-      d.interestSpace.length > 0
-    ) {
+    if (d.miniNewProduct !== undefined) {
+      delete d.miniNewProduct;
+      modified = true;
+    }
+    if (Array.isArray(d.interestSpace) && d.interestSpace.length > 0) {
       d.interestSpace = [];
       modified = true;
     }
-
-    if (opts.removeHomeNews && d.starNews !== undefined) {
+    if (d.starNews !== undefined) {
       delete d.starNews;
       modified = true;
     }
@@ -508,13 +413,12 @@
     return modified;
   }
 
-  function handleAccountProfile(obj, opts) {
+  function handleAccountProfile(obj) {
     if (!obj.data || typeof obj.data !== "object") return false;
     const d = obj.data;
     let modified = false;
 
     if (
-      opts.removePopup &&
       d.minePopup &&
       Array.isArray(d.minePopup.contents) &&
       d.minePopup.contents.length > 0
@@ -522,13 +426,11 @@
       d.minePopup.contents = [];
       modified = true;
     }
-
-    if (opts.removeMeBenefits && d.benefits !== undefined) {
+    if (d.benefits !== undefined) {
       delete d.benefits;
       modified = true;
     }
-
-    if (opts.removeMeBanner && d.aggregatedBanner !== undefined) {
+    if (d.aggregatedBanner !== undefined) {
       delete d.aggregatedBanner;
       modified = true;
     }
@@ -536,28 +438,73 @@
     return modified;
   }
 
-  function handleFallbackEndpoints(url, obj, opts) {
+  function handleStoreMenuSSE(rawBody) {
+    let modified = false;
+    const updated = rawBody.replace(
+      /(event:\s*banners\r?\ndata:\s*)([^\r\n]+)/g,
+      function (match, prefix, payload) {
+        const trimmed = payload.trim();
+        const quoted =
+          trimmed.length >= 2 &&
+          trimmed[0] === '"' &&
+          trimmed[trimmed.length - 1] === '"';
+        const inner = quoted ? trimmed.slice(1, -1) : trimmed;
+        const isPlain = inner[0] === "{" || inner[0] === "[";
+        const jsonStr = isPlain ? inner : aesDecryptBase64(inner);
+        if (!jsonStr) return match;
+
+        let obj;
+        try {
+          obj = JSON.parse(jsonStr);
+        } catch (e) {
+          return match;
+        }
+
+        if (
+          !obj ||
+          !obj.data ||
+          !Array.isArray(obj.data.contents) ||
+          obj.data.contents.length === 0
+        ) {
+          return match;
+        }
+
+        obj.data.contents = [];
+        const outJson = JSON.stringify(obj);
+        const outInner = isPlain ? outJson : aesEncryptBase64(outJson);
+        modified = true;
+        return prefix + (quoted ? '"' + outInner + '"' : outInner);
+      }
+    );
+    return modified ? updated : null;
+  }
+
+  function handleFallbackEndpoints(url, obj) {
     if (!obj || typeof obj !== "object") return false;
-    if (opts.removeHomeRights && url.indexOf("/home/memberRights") !== -1) {
-      obj.data = {};
-      return true;
-    }
-    if (opts.removeHomeNews && url.indexOf("/getRecommendStarNews") !== -1) {
+    if (url.indexOf("/getRecommendStarNews") !== -1) {
       delete obj.data;
       return true;
     }
-    if (opts.removeMeBanner && url.indexOf("/mine/info") !== -1) {
-      if (obj.data && Array.isArray(obj.data.bannerData) && obj.data.bannerData.length > 0) {
+    if (url.indexOf("/mine/info") !== -1) {
+      if (
+        obj.data &&
+        Array.isArray(obj.data.bannerData) &&
+        obj.data.bannerData.length > 0
+      ) {
         obj.data.bannerData = [];
         return true;
       }
     }
-    if (opts.removeHomeMiddle && url.indexOf("/bff2/marketing/banners") !== -1) {
+    if (url.indexOf("/bff2/marketing/banners") !== -1) {
       if (Array.isArray(obj.data) && obj.data.length > 0) {
         obj.data = [];
         return true;
       }
-      if (obj.data && Array.isArray(obj.data.contents) && obj.data.contents.length > 0) {
+      if (
+        obj.data &&
+        Array.isArray(obj.data.contents) &&
+        obj.data.contents.length > 0
+      ) {
         obj.data.contents = [];
         return true;
       }
@@ -576,8 +523,19 @@
       return;
     }
 
-    const url = (typeof $request !== "undefined" && $request && $request.url) || "";
+    const url =
+      (typeof $request !== "undefined" && $request && $request.url) || "";
     const rawBody = $response.body;
+
+    if (
+      url.indexOf("/bff2/merge/mop/store-menu") !== -1 ||
+      url.indexOf("/bff2/merge/mod/store-menu") !== -1
+    ) {
+      const sseOut = handleStoreMenuSSE(rawBody);
+      $done(sseOut ? { body: sseOut } : {});
+      return;
+    }
+
     const trimmed = rawBody.trim();
     if (!trimmed) {
       $done({});
@@ -599,19 +557,21 @@
       return;
     }
 
-    const opts = parseOptions();
     let modified = false;
 
     if (url.indexOf("/app-config/full") !== -1) {
-      modified = handleAppConfigFull(obj, opts);
+      modified = handleAppConfigFull(obj);
     } else if (url.indexOf("/event/promotion/distribution") !== -1) {
-      modified = handlePromotionDistribution(obj, opts);
-    } else if (url.indexOf("/bff2/home/v2") !== -1 || url.indexOf("/bff2/api/home/v2") !== -1) {
-      modified = handleHomeV2(obj, opts);
+      modified = handlePromotionDistribution(obj);
+    } else if (
+      url.indexOf("/bff2/home/v2") !== -1 ||
+      url.indexOf("/bff2/api/home/v2") !== -1
+    ) {
+      modified = handleHomeV2(obj);
     } else if (url.indexOf("/bff2/user/account/profile") !== -1) {
-      modified = handleAccountProfile(obj, opts);
+      modified = handleAccountProfile(obj);
     } else {
-      modified = handleFallbackEndpoints(url, obj, opts);
+      modified = handleFallbackEndpoints(url, obj);
     }
 
     if (!modified) {
