@@ -12,15 +12,12 @@ removeHomePresent = switch, true, tag = 去除星礼点亮每天, desc = 去除�
 removeHomeSpace = switch, true, tag = 去除兴趣社区空间, desc = 去除首页「兴趣社区空间」模块
 removeHomeNews = switch, true, tag = 去除首页星闻, desc = 去除首页「星闻」模块
 removeMeBenefits = switch, true, tag = 去除我的会员权益, desc = 去除「我的」页面「会员权益」模块
-removeMeBanner = switch, true, tag = 去除我的中部横幅, desc = 去除「我的」页面「玉星专享」等中部广告横幅
+removeMeBanner = switch, true, tag = 去除我的中部横幅, desc = 去除「我的」页面「玉星专享」横幅
 
 [Script]
 http-response ^https:\/\/bff\.starbucks\.com\.cn\/app-bff-api\/(auth|default)\/app-config\/full(\?|$) script-path = https://raw.githubusercontent.com/xingjiu29/Starbucks/refs/heads/main/Starbucks.js, requires-body = true, timeout = 10, tag = 星巴克-去除开屏广告
-
 http-response ^https:\/\/bff\.starbucks\.com\.cn\/app-bff-api\/(auth|default)\/event\/promotion\/distribution(\/refresh)?(\?|$) script-path = https://raw.githubusercontent.com/xingjiu29/Starbucks/refs/heads/main/Starbucks.js, requires-body = true, timeout = 10, tag = 星巴克-去除弹窗与推广, argument = "removeHomeMiddle={removeHomeMiddle}&removeMeBanner={removeMeBanner}"
-
 http-response ^https:\/\/bff\.starbucks\.com\.cn\/(bff2\/(api\/)?home\/v2|app-bff-api\/(auth|default)\/(home\/memberRights|getRecommendStarNews)|bff2\/marketing\/banners)(\?|$) script-path = https://raw.githubusercontent.com/xingjiu29/Starbucks/refs/heads/main/Starbucks.js, requires-body = true, timeout = 10, tag = 星巴克-首页净化, argument = "removeHomeMiddle={removeHomeMiddle}&removeHomeRights={removeHomeRights}&removeHomePresent={removeHomePresent}&removeHomeSpace={removeHomeSpace}&removeHomeNews={removeHomeNews}"
-
 http-response ^https:\/\/bff\.starbucks\.com\.cn\/(bff2\/user\/account\/profile|app-bff-api\/(auth|default)\/mine\/info)(\?|$) script-path = https://raw.githubusercontent.com/xingjiu29/Starbucks/refs/heads/main/Starbucks.js, requires-body = true, timeout = 10, tag = 星巴克-我的页面净化, argument = "removeMeBenefits={removeMeBenefits}&removeMeBanner={removeMeBanner}"
 
 [MITM]
